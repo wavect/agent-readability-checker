@@ -5,7 +5,7 @@
 // which hard-fails this site's own production build. Keep the two in step: if a rule
 // changes meaning there, change it here and bump CHECKER_VERSION.
 
-export const CHECKER_VERSION = '0.1.4'
+export const CHECKER_VERSION = '0.1.5'
 export const SCHEMA_VERSION = '1.0.0'
 
 export const INPUT_KINDS = Object.freeze({
@@ -185,11 +185,14 @@ function mergeGroups(groups) {
   return merged
 }
 
-// A `Disallow` blocks the site root only when its path matches everything.
+// A `Disallow` blocks the whole site only when its path matches everything and
+// no `Allow` re-opens any path. RFC 9309 2.2.2 lets the longest matching rule
+// win, so `Disallow: /` with `Allow: /docs/` still serves /docs/. An empty
+// Allow matches nothing and re-opens nothing.
 function blocksEverything(rules) {
   const disallowAll = rules.some(rule => rule.field === 'disallow' && (rule.value === '/' || rule.value === '/*'))
   if (!disallowAll) return false
-  return !rules.some(rule => rule.field === 'allow' && (rule.value === '/' || rule.value === '/*'))
+  return !rules.some(rule => rule.field === 'allow' && rule.value !== '')
 }
 
 function checkRobots(text) {

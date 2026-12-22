@@ -132,6 +132,27 @@ test('an Allow in a duplicate group still cancels the blanket disallow', () => {
   assert.ok(!ruleIds(report).includes('AR103'), 'merged rules include the Allow override')
 })
 
+// RFC 9309 2.2.2: the most specific (longest) matching rule wins, so an Allow
+// with a path re-opens that path under Disallow: /. The site is mostly withheld,
+// but saying "blocked from the whole site" is false and costs a critical -25.
+test('a narrower Allow means the fetcher is not blocked from the whole site', () => {
+  const report = checkFixture('User-agent: OAI-SearchBot\nDisallow: /\nAllow: /docs/\n\nSitemap: https://example.com/sitemap.xml\n')
+  assert.ok(!ruleIds(report).includes('AR102'), 'Allow: /docs/ leaves /docs/ reachable')
+})
+
+test('a narrower Allow under the wildcard is not a whole-site block either', () => {
+  const report = checkFixture('User-agent: *\nDisallow: /\nAllow: /docs/\n\nSitemap: https://example.com/sitemap.xml\n')
+  assert.ok(!ruleIds(report).includes('AR103'))
+})
+
+test('an empty Allow does not cancel the blanket disallow', () => {
+  // An empty value matches nothing, so it re-opens no path.
+  const report = checkFixture('User-agent: OAI-SearchBot\nDisallow: /\nAllow:\n\nSitemap: https://example.com/sitemap.xml\n')
+  const blocked = report.findings.find(finding => finding.ruleId === 'AR102')
+  assert.ok(blocked)
+  assert.equal(blocked.severity, 'critical')
+})
+
 test('duplicate training groups merge too', () => {
   const report = checkFixture('User-agent: GPTBot\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /docs\n\nSitemap: https://example.com/sitemap.xml\n')
   const training = report.findings.find(finding => finding.ruleId === 'AR104')
